@@ -3,7 +3,7 @@ name: Publish
 on:
   release:
     types:
-      - created
+      - published
   workflow_dispatch:
     inputs:
       debug_enabled:
@@ -11,27 +11,33 @@ on:
         required: false
         default: 'false'
 
+permissions: {}
+
 jobs:
   publish:
     runs-on: ubuntu-latest
-    strategy:
-      matrix:
-        package:
-          - sqlmodel
-          - sqlmodel-slim
     permissions:
       id-token: write
+      contents: read
+    timeout-minutes: 5
     steps:
-      - uses: actions/checkout@v4
-      - name: Set up Python
-        uses: actions/setup-python@v5
-        with:
-          python-version: "3.11"
-      - name: Install build dependencies
-        run: pip install build
-      - name: Build distribution
+      - name: Dump GitHub context
         env:
-          TIANGOLO_BUILD_PACKAGE: ${{ matrix.package }}
-        run: python -m build
+          GITHUB_CONTEXT: ${{ toJson(github) }}
+        run: echo "$GITHUB_CONTEXT"
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - name: Set up Python
+        uses: actions/setup-python@v7.1.0
+        with:
+          python-version-file: ".python-version"
+      - name: Install uv
+        uses: astral-sh/setup-uv@v10.4.0
+        with:
+          version: "latest-known"
+          enable-cache: false
+      - name: Build distribution
+        run: uv build
       - name: Publish
-        uses: pypa/gh-action-pypi-publish@v1.8.11
+        run: uv publish
